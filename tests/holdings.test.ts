@@ -1,0 +1,143 @@
+import * as assert from 'assert';
+import Deposit, { deposits } from '../Deposit';
+import { ResourceKnown, ResourceNeed } from '../Rules';
+import {
+  canSupply,
+  free,
+  held,
+  holderOfDeposit,
+  isShort,
+  used,
+} from '../holdings';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import Resource from '../Resource';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
+
+class HorsesResource extends Resource {}
+class IronResource extends Resource {}
+
+// Stand-ins: what the rules read of a tile, a city, a unit and a player.
+class Rider {}
+class Walker {}
+
+const tileAt = (x: number): any => ({
+    x: () => x,
+    y: () => 0,
+    distanceFrom: (other: any) => Math.abs(other.x() - x),
+  }),
+  cityOf = (player: any, tile: any, area: any[]): any => ({
+    player: () => player,
+    tile: () => tile,
+    tiles: () => ({ includes: (other: any) => area.includes(other) }),
+  }),
+  gameWith = ({
+    cities = [] as any[],
+    units = [] as any[],
+    worker = null as any,
+  }): Game => {
+    const game = new Game();
+
+    (game as any).cities = {
+      entries: () => cities,
+      getByPlayer: (player: any) =>
+        cities.filter((city) => city.player() === player),
+    };
+    (game as any).units = {
+      getByPlayer: (player: any) =>
+        units.filter(([owner]) => owner === player).map(([, unit]) => unit),
+    };
+    (game as any).cityImprovements = { getByCity: () => [] };
+    (game as any).workedTiles = {
+      getByTile: () => (worker === null ? null : { city: () => worker }),
+    };
+    game.rules.register(
+      new ResourceNeed(
+        new Criterion((Item: unknown): boolean => Item === Rider),
+        new Effect((): any => [[HorsesResource, 1]])
+      ),
+      new ResourceKnown(
+        new Effect((_: unknown, Type: unknown) => Type === HorsesResource)
+      )
+    );
+
+    return game;
+  };
+
+describe('resources', () => {
+  const a: any = { name: 'a' },
+    b: any = { name: 'b' },
+    tile = tileAt(3);
+
+  it('are held by the nearest city with the tile in its area, and first by the one working it', () => {
+    const far = cityOf(a, tileAt(0), [tile]),
+      near = cityOf(b, tileAt(2), [tile]),
+      outside = cityOf(a, tileAt(3), []),
+      deposit = new Deposit(tile, HorsesResource, 2);
+
+    assert.strictEqual(
+      holderOfDeposit(gameWith({ cities: [outside, far, near] }), deposit),
+      b
+    );
+    assert.strictEqual(
+      holderOfDeposit(gameWith({ cities: [far, near], worker: far }), deposit),
+      a
+    );
+    assert.strictEqual(
+      holderOfDeposit(gameWith({ cities: [outside] }), deposit),
+      null
+    );
+  });
+
+  it('are held by whose territory the tile is in, where there is any', () => {
+    const inArea = cityOf(a, tileAt(2), [tile]),
+      owner = cityOf(b, tileAt(9), []),
+      game = gameWith({ cities: [inArea, owner] }),
+      deposit = new Deposit(tile, HorsesResource, 2);
+
+    game.extension(tileOwners).claim(tileAt(50), owner);
+    assert.strictEqual(holderOfDeposit(game, deposit), null);
+    game.extension(tileOwners).claim(tile, owner);
+    assert.strictEqual(holderOfDeposit(game, deposit), b);
+  });
+
+  it('run out as units use them, and a player can be short', () => {
+    const game = gameWith({
+      cities: [cityOf(a, tileAt(2), [tile])],
+      units: [
+        [a, new Rider()],
+        [a, new Walker()],
+        [b, new Rider()],
+      ],
+    });
+
+    game.extension(deposits).register(new Deposit(tile, HorsesResource, 2));
+
+    assert.strictEqual(held(game, a, HorsesResource), 2);
+    assert.strictEqual(used(game, a, HorsesResource), 1);
+    assert.strictEqual(free(game, a, HorsesResource), 1);
+    assert.strictEqual(canSupply(game, a, Rider), true);
+    assert.strictEqual(isShort(game, a, Rider), false);
+    assert.strictEqual(canSupply(game, b, Rider), false);
+    assert.strictEqual(isShort(game, b, Rider), true);
+    assert.strictEqual(canSupply(game, b, Walker), true);
+    assert.strictEqual(isShort(game, b, Walker), false);
+  });
+
+  it('give a player nothing until they know of them', () => {
+    const game = gameWith({ cities: [cityOf(a, tileAt(2), [tile])] });
+
+    game.extension(deposits).register(new Deposit(tile, IronResource, 4));
+
+    assert.strictEqual(held(game, a, IronResource), 0);
+  });
+
+  it('have one deposit to a tile', () => {
+    const registry = new Game().extension(deposits);
+
+    registry.register(new Deposit(tile, HorsesResource, 2));
+    assert.throws(() => registry.register(new Deposit(tile, IronResource, 2)));
+    assert.strictEqual(registry.getByTile(tile)?.resource(), HorsesResource);
+  });
+});
