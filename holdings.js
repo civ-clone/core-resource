@@ -4,12 +4,12 @@ exports.isShort = exports.canSupply = exports.free = exports.used = exports.held
 const Rules_1 = require("./Rules");
 const Deposit_1 = require("./Deposit");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
-// Each game's answers of `needsOf`, by type: the rules are asked once for each, and again only if a rule has been added
-//  or taken away since.
+// Each game's answers of `needsOf`, by type, and the rules they came from: a registry gives the same list until its rules
+//  change.
 const needs = new WeakMap();
 /** What one of `Type` uses, or an empty list for nothing. */
 const needsOf = (game, Type) => {
-    const rules = game.rules.get(Rules_1.ResourceNeed).length;
+    const rules = game.rules.get(Rules_1.ResourceNeed);
     let known = needs.get(game);
     if (known === undefined || known.rules !== rules) {
         known = { rules, byType: new Map() };
@@ -30,27 +30,45 @@ const knows = (game, player, ResourceType) => game.rules.process(Rules_1.Resourc
 exports.knows = knows;
 /** Whether `game` has territory: a plugin that says which tiles each city holds, such as Culture. */
 const hasTerritory = (game) => game.extension(TileOwner_1.tileOwners).length > 0;
+// The cities whose areas have each deposit's tile in them, nearest first and then first founded, for each game's cities as
+//  they were when it was worked out. A city's area never changes, so that lasts until there is another city. Whether
+//  one still stands, and whose it is, is asked each time.
+const reaching = new WeakMap();
+const citiesReaching = (game, deposit) => {
+    const cities = game.cities.entries();
+    let known = reaching.get(game);
+    if (known === undefined ||
+        known.cities.length !== cities.length ||
+        known.cities.some((city, i) => city !== cities[i])) {
+        known = { cities: [...cities], byDeposit: new Map() };
+        reaching.set(game, known);
+    }
+    let found = known.byDeposit.get(deposit);
+    if (found === undefined) {
+        const tile = deposit.tile();
+        // `entries` is in the order the cities were founded, and the sort keeps it for those as near.
+        found = cities
+            .filter((city) => city.tiles().includes(tile))
+            .sort((a, b) => a.tile().distanceFrom(tile) - b.tile().distanceFrom(tile));
+        known.byDeposit.set(deposit, found);
+    }
+    return found;
+};
 /**
  * Who holds `deposit`: the player whose territory its tile is in. In a game without territory, the player with a city
  *  whose area has the tile in it. Where several cities' areas do, it's the one working the tile, then the nearest, then
- *  the first founded.
+ *  the first founded. A city that has been destroyed holds nothing.
  */
 const holderOfDeposit = (game, deposit) => {
     var _a, _b, _c;
-    const tile = deposit.tile();
     if (hasTerritory(game)) {
-        return (0, TileOwner_1.holderOf)(tile);
+        return (0, TileOwner_1.holderOf)(deposit.tile());
     }
-    const working = (_b = (_a = game.workedTiles.getByTile(tile)) === null || _a === void 0 ? void 0 : _a.city()) !== null && _b !== void 0 ? _b : null;
-    if (working !== null) {
-        return working.player();
-    }
-    // `entries` is in the order the cities were founded, and the sort keeps it for those as near.
-    const [nearest] = game.cities
-        .entries()
-        .filter((city) => city.tiles().includes(tile))
-        .sort((a, b) => a.tile().distanceFrom(tile) - b.tile().distanceFrom(tile));
-    return (_c = nearest === null || nearest === void 0 ? void 0 : nearest.player()) !== null && _c !== void 0 ? _c : null;
+    const working = (_b = (_a = game.workedTiles.getByTile(deposit.tile())) === null || _a === void 0 ? void 0 : _a.city()) !== null && _b !== void 0 ? _b : null, city = working !== null && !working.destroyed()
+        ? working
+        : // The registry keeps a destroyed city.
+            citiesReaching(game, deposit).find((city) => !city.destroyed());
+    return (_c = city === null || city === void 0 ? void 0 : city.player()) !== null && _c !== void 0 ? _c : null;
 };
 exports.holderOfDeposit = holderOfDeposit;
 /** How much of `ResourceType` the deposits `player` holds have, all told: nothing until they know it. */

@@ -12,9 +12,10 @@ const shuffled = (items, random) => {
     return result;
 };
 /**
- * Puts deposits in `world`, each source in turn: first where a special is that resource, then on any tile that suits
- *  and has no special of its own (nor a natural wonder, which is one too), until nowhere is left `spacing` from the rest. So wherever a player starts, what suits
- *  the land round them is within reach.
+ * Puts deposits in `world`, each source in turn: first where a special is that resource, then on any tile that suits,
+ *  until each tile that could have one is nearer than `spacing` to another. So what suits the land round a start is
+ *  within reach of it, or nearly: a tile that has another deposit, or a special or natural wonder of its own (Grassland
+ *  with a Shield is one), is passed over, as it gives something already.
  */
 const placeDeposits = (game, world, sources, random) => {
     const registry = game.extension(Deposit_1.deposits), tiles = world.entries().filter((tile) => tile.isLand());

@@ -20,7 +20,7 @@ export declare const knows: (
 /**
  * Who holds `deposit`: the player whose territory its tile is in. In a game without territory, the player with a city
  *  whose area has the tile in it. Where several cities' areas do, it's the one working the tile, then the nearest, then
- *  the first founded.
+ *  the first founded. A city that has been destroyed holds nothing.
  */
 export declare const holderOfDeposit: (
   game: Game,

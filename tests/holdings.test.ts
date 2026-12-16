@@ -7,6 +7,7 @@ import {
   held,
   holderOfDeposit,
   isShort,
+  needOf,
   used,
 } from '../holdings';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -31,10 +32,12 @@ const tileAt = (x: number): any => ({
     player: () => player,
     tile: () => tile,
     tiles: () => ({ includes: (other: any) => area.includes(other) }),
+    destroyed: () => false,
   }),
   gameWith = ({
     cities = [] as any[],
     units = [] as any[],
+    improvements = [] as any[],
     worker = null as any,
   }): Game => {
     const game = new Game();
@@ -48,7 +51,7 @@ const tileAt = (x: number): any => ({
       getByPlayer: (player: any) =>
         units.filter(([owner]) => owner === player).map(([, unit]) => unit),
     };
-    (game as any).cityImprovements = { getByCity: () => [] };
+    (game as any).cityImprovements = { getByCity: () => improvements };
     (game as any).workedTiles = {
       getByTile: () => (worker === null ? null : { city: () => worker }),
     };
@@ -123,6 +126,70 @@ describe('resources', () => {
     assert.strictEqual(isShort(game, b, Rider), true);
     assert.strictEqual(canSupply(game, b, Walker), true);
     assert.strictEqual(isShort(game, b, Walker), false);
+  });
+
+  it('are held by no one once the city is destroyed, or by the next', () => {
+    const near = cityOf(a, tileAt(2), [tile]),
+      far = cityOf(b, tileAt(0), [tile]),
+      game = gameWith({ cities: [near, far] }),
+      deposit = new Deposit(tile, HorsesResource, 2);
+
+    assert.strictEqual(holderOfDeposit(game, deposit), a);
+    near.destroyed = () => true;
+    assert.strictEqual(holderOfDeposit(game, deposit), b);
+    far.destroyed = () => true;
+    assert.strictEqual(holderOfDeposit(game, deposit), null);
+  });
+
+  it('go to a new owner with the city, and to a nearer city founded later', () => {
+    const city = cityOf(a, tileAt(0), [tile]),
+      cities = [city],
+      game = gameWith({ cities }),
+      deposit = new Deposit(tile, HorsesResource, 2);
+
+    assert.strictEqual(holderOfDeposit(game, deposit), a);
+    city.player = () => b;
+    assert.strictEqual(holderOfDeposit(game, deposit), b);
+    cities.push(cityOf(a, tileAt(2), [tile]));
+    assert.strictEqual(holderOfDeposit(game, deposit), a);
+  });
+
+  it('are held by the first founded of two cities as near', () => {
+    assert.strictEqual(
+      holderOfDeposit(
+        gameWith({
+          cities: [cityOf(b, tileAt(4), [tile]), cityOf(a, tileAt(2), [tile])],
+        }),
+        new Deposit(tile, HorsesResource, 2)
+      ),
+      b
+    );
+  });
+
+  it('are used by city improvements as well as units', () => {
+    const game = gameWith({
+      cities: [cityOf(a, tileAt(2), [tile])],
+      units: [[a, new Rider()]],
+      improvements: [new Rider(), new Walker()],
+    });
+
+    assert.strictEqual(used(game, a, HorsesResource), 2);
+  });
+
+  it('are needed as the rules say now, when one takes the place of another', () => {
+    const game = gameWith({}),
+      rule = (ResourceType: typeof Resource) =>
+        new ResourceNeed(
+          'test:need/walker',
+          new Criterion((Item: unknown): boolean => Item === Walker),
+          new Effect((): any => [[ResourceType, 1]])
+        );
+
+    game.rules.register(rule(HorsesResource));
+    assert.strictEqual(needOf(game, Walker, HorsesResource), 1);
+    game.rules.replace('test:need/walker', rule(IronResource));
+    assert.strictEqual(needOf(game, Walker, HorsesResource), 0);
+    assert.strictEqual(needOf(game, Walker, IronResource), 1);
   });
 
   it('give a player nothing until they know of them', () => {

@@ -7,16 +7,16 @@ import Player from '@civ-clone/core-player/Player';
 import Resource from './Resource';
 import { holderOf, tileOwners } from '@civ-clone/core-territory/TileOwner';
 
-// Each game's answers of `needsOf`, by type: the rules are asked once for each, and again only if a rule has been added
-//  or taken away since.
+// Each game's answers of `needsOf`, by type, and the rules they came from: a registry gives the same list until its rules
+//  change.
 const needs = new WeakMap<
   Game,
-  { rules: number; byType: Map<unknown, Need[]> }
+  { rules: ResourceNeed[]; byType: Map<unknown, Need[]> }
 >();
 
 /** What one of `Type` uses, or an empty list for nothing. */
 export const needsOf = (game: Game, Type: IConstructor): Need[] => {
-  const rules = game.rules.get(ResourceNeed).length;
+  const rules = game.rules.get(ResourceNeed) as ResourceNeed[];
   let known = needs.get(game);
 
   if (known === undefined || known.rules !== rules) {
@@ -57,37 +57,66 @@ export const knows = (
 const hasTerritory = (game: Game): boolean =>
   game.extension(tileOwners).length > 0;
 
+// The cities whose areas have each deposit's tile in them, nearest first and then first founded, for each game's cities as
+//  they were when it was worked out. A city's area never changes, so that lasts until there is another city. Whether
+//  one still stands, and whose it is, is asked each time.
+const reaching = new WeakMap<
+  Game,
+  { cities: City[]; byDeposit: Map<Deposit, City[]> }
+>();
+
+const citiesReaching = (game: Game, deposit: Deposit): City[] => {
+  const cities = game.cities.entries();
+  let known = reaching.get(game);
+
+  if (
+    known === undefined ||
+    known.cities.length !== cities.length ||
+    known.cities.some((city, i) => city !== cities[i])
+  ) {
+    known = { cities: [...cities], byDeposit: new Map() };
+    reaching.set(game, known);
+  }
+
+  let found = known.byDeposit.get(deposit);
+
+  if (found === undefined) {
+    const tile = deposit.tile();
+
+    // `entries` is in the order the cities were founded, and the sort keeps it for those as near.
+    found = cities
+      .filter((city: City): boolean => city.tiles().includes(tile))
+      .sort(
+        (a: City, b: City): number =>
+          a.tile().distanceFrom(tile) - b.tile().distanceFrom(tile)
+      );
+    known.byDeposit.set(deposit, found);
+  }
+
+  return found;
+};
+
 /**
  * Who holds `deposit`: the player whose territory its tile is in. In a game without territory, the player with a city
  *  whose area has the tile in it. Where several cities' areas do, it's the one working the tile, then the nearest, then
- *  the first founded.
+ *  the first founded. A city that has been destroyed holds nothing.
  */
 export const holderOfDeposit = (
   game: Game,
   deposit: Deposit
 ): Player | null => {
-  const tile = deposit.tile();
-
   if (hasTerritory(game)) {
-    return holderOf(tile);
+    return holderOf(deposit.tile());
   }
 
-  const working = game.workedTiles.getByTile(tile)?.city() ?? null;
+  const working = game.workedTiles.getByTile(deposit.tile())?.city() ?? null,
+    city =
+      working !== null && !working.destroyed()
+        ? working
+        : // The registry keeps a destroyed city.
+          citiesReaching(game, deposit).find((city) => !city.destroyed());
 
-  if (working !== null) {
-    return working.player();
-  }
-
-  // `entries` is in the order the cities were founded, and the sort keeps it for those as near.
-  const [nearest] = game.cities
-    .entries()
-    .filter((city: City): boolean => city.tiles().includes(tile))
-    .sort(
-      (a: City, b: City): number =>
-        a.tile().distanceFrom(tile) - b.tile().distanceFrom(tile)
-    );
-
-  return nearest?.player() ?? null;
+  return city?.player() ?? null;
 };
 
 /** How much of `ResourceType` the deposits `player` holds have, all told: nothing until they know it. */
