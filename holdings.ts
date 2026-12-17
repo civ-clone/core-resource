@@ -1,4 +1,4 @@
-import { Need, ResourceKnown, ResourceNeed } from './Rules';
+import { DepositUsable, Need, ResourceKnown, ResourceNeed } from './Rules';
 import City from '@civ-clone/core-city/City';
 import Deposit, { deposits } from './Deposit';
 import Game from '@civ-clone/core-game/Game';
@@ -119,7 +119,19 @@ export const holderOfDeposit = (
   return city?.player() ?? null;
 };
 
-/** How much of `ResourceType` the deposits `player` holds have, all told: nothing until they know it. */
+/** Whether `player`, who holds `deposit`, gets what it has (`DepositUsable`). */
+export const isUsable = (
+  game: Game,
+  player: Player,
+  deposit: Deposit
+): boolean =>
+  game.rules
+    .process(DepositUsable, deposit, player)
+    .every((usable: boolean): boolean => usable);
+
+/**
+ * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it.
+ */
 export const held = (
   game: Game,
   player: Player,
@@ -129,7 +141,11 @@ export const held = (
     ? game
         .extension(deposits)
         .getByResource(ResourceType)
-        .filter((deposit) => holderOfDeposit(game, deposit) === player)
+        .filter(
+          (deposit) =>
+            holderOfDeposit(game, deposit) === player &&
+            isUsable(game, player, deposit)
+        )
         .reduce((total, deposit) => total + deposit.amount(), 0)
     : 0;
 
