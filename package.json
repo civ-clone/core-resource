@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/core-resource",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Resources for civ-clone: deposits in the world, saved with the game, who holds each, and what each unit and city improvement uses. It has no resources of its own.",
   "main": "index.js",
   "files": [
