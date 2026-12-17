@@ -26,7 +26,15 @@ export declare const holderOfDeposit: (
   game: Game,
   deposit: Deposit
 ) => Player | null;
-/** How much of `ResourceType` the deposits `player` holds have, all told: nothing until they know it. */
+/** Whether `player`, who holds `deposit`, gets what it has (`DepositUsable`). */
+export declare const isUsable: (
+  game: Game,
+  player: Player,
+  deposit: Deposit
+) => boolean;
+/**
+ * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it.
+ */
 export declare const held: (
   game: Game,
   player: Player,

@@ -14,6 +14,8 @@ needs them, are a rules package's.
   kept for each type, so it can't depend on anything else.
 - `ResourceKnown`: rules saying whether a player knows a resource. One saying so is enough. Nobody holds any of a resource
   they don't know.
+- `DepositUsable`: rules saying whether the player who holds a deposit gets what it has: it may need a mine first, say.
+  Every one must say so; with no such rule, holding it is enough.
 - `holderOfDeposit(game, deposit)`: the player whose territory its tile is in (core-territory). In a game without
   territory, the player with a city whose area has the tile: the one working it, then the nearest, then the first founded.
 - `held`, `used` and `free`: what a player has of a resource, worked out when asked. `free` is below 0 where they are

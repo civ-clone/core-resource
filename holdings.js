@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isShort = exports.canSupply = exports.free = exports.used = exports.held = exports.holderOfDeposit = exports.knows = exports.needOf = exports.needsOf = void 0;
+exports.isShort = exports.canSupply = exports.free = exports.used = exports.held = exports.isUsable = exports.holderOfDeposit = exports.knows = exports.needOf = exports.needsOf = void 0;
 const Rules_1 = require("./Rules");
 const Deposit_1 = require("./Deposit");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
@@ -71,12 +71,20 @@ const holderOfDeposit = (game, deposit) => {
     return (_c = city === null || city === void 0 ? void 0 : city.player()) !== null && _c !== void 0 ? _c : null;
 };
 exports.holderOfDeposit = holderOfDeposit;
-/** How much of `ResourceType` the deposits `player` holds have, all told: nothing until they know it. */
+/** Whether `player`, who holds `deposit`, gets what it has (`DepositUsable`). */
+const isUsable = (game, player, deposit) => game.rules
+    .process(Rules_1.DepositUsable, deposit, player)
+    .every((usable) => usable);
+exports.isUsable = isUsable;
+/**
+ * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it.
+ */
 const held = (game, player, ResourceType) => (0, exports.knows)(game, player, ResourceType)
     ? game
         .extension(Deposit_1.deposits)
         .getByResource(ResourceType)
-        .filter((deposit) => (0, exports.holderOfDeposit)(game, deposit) === player)
+        .filter((deposit) => (0, exports.holderOfDeposit)(game, deposit) === player &&
+        (0, exports.isUsable)(game, player, deposit))
         .reduce((total, deposit) => total + deposit.amount(), 0)
     : 0;
 exports.held = held;

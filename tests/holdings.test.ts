@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import Deposit, { deposits } from '../Deposit';
-import { ResourceKnown, ResourceNeed } from '../Rules';
+import { DepositUsable, ResourceKnown, ResourceNeed } from '../Rules';
 import {
   canSupply,
   free,
@@ -198,6 +198,39 @@ describe('resources', () => {
     game.extension(deposits).register(new Deposit(tile, IronResource, 4));
 
     assert.strictEqual(held(game, a, IronResource), 0);
+  });
+
+  it('count only from the deposits every rule says can be used', () => {
+    const other = tileAt(4),
+      game = gameWith({ cities: [cityOf(a, tileAt(2), [tile, other])] }),
+      usable = new Set<unknown>(),
+      asked: unknown[] = [];
+
+    game
+      .extension(deposits)
+      .register(
+        new Deposit(tile, HorsesResource, 2),
+        new Deposit(other, HorsesResource, 3)
+      );
+    assert.strictEqual(held(game, a, HorsesResource), 5);
+
+    game.rules.register(
+      new DepositUsable(
+        new Effect((deposit: Deposit, player: unknown): boolean => {
+          asked.push(player);
+
+          return usable.has(deposit.tile());
+        })
+      )
+    );
+    assert.strictEqual(held(game, a, HorsesResource), 0);
+    usable.add(other);
+    assert.strictEqual(held(game, a, HorsesResource), 3);
+    assert.ok(asked.every((player) => player === a));
+
+    // One more rule refusing it is enough.
+    game.rules.register(new DepositUsable(new Effect((): boolean => false)));
+    assert.strictEqual(held(game, a, HorsesResource), 0);
   });
 
   it('have one deposit to a tile', () => {

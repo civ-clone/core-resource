@@ -1,3 +1,4 @@
+import Deposit from './Deposit';
 import { IConstructor } from '@civ-clone/core-registry/Registry';
 import Player from '@civ-clone/core-player/Player';
 import Resource from './Resource';
@@ -11,3 +12,8 @@ export declare class ResourceKnown extends Rule<
   [Player, typeof Resource],
   boolean
 > {}
+/**
+ * Whether the player who holds a deposit gets what it has: it might need a mine first, say. Every rule must say so, and
+ *  with none, holding it is enough.
+ */
+export declare class DepositUsable extends Rule<[Deposit, Player], boolean> {}
