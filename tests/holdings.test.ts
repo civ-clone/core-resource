@@ -1,6 +1,11 @@
 import * as assert from 'assert';
 import Deposit, { deposits } from '../Deposit';
-import { DepositUsable, ResourceKnown, ResourceNeed } from '../Rules';
+import {
+  DepositUsable,
+  ResourceKnown,
+  ResourceLent,
+  ResourceNeed,
+} from '../Rules';
 import {
   canSupply,
   free,
@@ -8,6 +13,7 @@ import {
   holderOfDeposit,
   isShort,
   needOf,
+  supplied,
   used,
 } from '../holdings';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -231,6 +237,45 @@ describe('resources', () => {
     // One more rule refusing it is enough.
     game.rules.register(new DepositUsable(new Effect((): boolean => false)));
     assert.strictEqual(held(game, a, HorsesResource), 0);
+  });
+
+  it('are lent and borrowed on top of what deposits supply, known or not', () => {
+    const b: any = {},
+      game = gameWith({
+        cities: [cityOf(a, tileAt(2), [tile])],
+        units: [[b, new Rider()]],
+      }),
+      lend = (amount: number, ResourceType: unknown) =>
+        game.rules.register(
+          new ResourceLent(
+            new Criterion(
+              (_: unknown, Asked: unknown): boolean => Asked === ResourceType
+            ),
+            new Effect((player: unknown): number =>
+              player === a ? -amount : amount
+            )
+          )
+        );
+
+    game.extension(deposits).register(new Deposit(tile, HorsesResource, 2));
+    assert.strictEqual(isShort(game, b, Rider as any), true);
+
+    lend(1, HorsesResource);
+    assert.deepStrictEqual(
+      [held(game, a, HorsesResource), held(game, b, HorsesResource)],
+      [1, 1]
+    );
+    assert.strictEqual(isShort(game, b, Rider as any), false);
+
+    // Every rule's answer counts, and a lender can be left with less than nothing.
+    lend(2, HorsesResource);
+    assert.strictEqual(held(game, a, HorsesResource), -1);
+    assert.strictEqual(supplied(game, a, HorsesResource), 2);
+    assert.strictEqual(supplied(game, b, HorsesResource), 0);
+
+    // Nobody here knows iron.
+    lend(1, IronResource);
+    assert.strictEqual(held(game, b, IronResource), 1);
   });
 
   it('have one deposit to a tile', () => {

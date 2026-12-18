@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isShort = exports.canSupply = exports.free = exports.used = exports.held = exports.isUsable = exports.holderOfDeposit = exports.knows = exports.needOf = exports.needsOf = void 0;
+exports.isShort = exports.canSupply = exports.free = exports.used = exports.held = exports.supplied = exports.isUsable = exports.holderOfDeposit = exports.knows = exports.needOf = exports.needsOf = void 0;
 const Rules_1 = require("./Rules");
 const Deposit_1 = require("./Deposit");
 const TileOwner_1 = require("@civ-clone/core-territory/TileOwner");
@@ -77,9 +77,10 @@ const isUsable = (game, player, deposit) => game.rules
     .every((usable) => usable);
 exports.isUsable = isUsable;
 /**
- * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it.
+ * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it. What
+ *  they lend or borrow isn't counted.
  */
-const held = (game, player, ResourceType) => (0, exports.knows)(game, player, ResourceType)
+const supplied = (game, player, ResourceType) => (0, exports.knows)(game, player, ResourceType)
     ? game
         .extension(Deposit_1.deposits)
         .getByResource(ResourceType)
@@ -87,6 +88,14 @@ const held = (game, player, ResourceType) => (0, exports.knows)(game, player, Re
         (0, exports.isUsable)(game, player, deposit))
         .reduce((total, deposit) => total + deposit.amount(), 0)
     : 0;
+exports.supplied = supplied;
+/**
+ * How much of `ResourceType` `player` has for their own use: what their deposits supply, less what they lend, and with
+ *  what they borrow (`ResourceLent`). Below 0 where they lend more than they have left.
+ */
+const held = (game, player, ResourceType) => game.rules
+    .process(Rules_1.ResourceLent, player, ResourceType)
+    .reduce((total, lent) => total + lent, (0, exports.supplied)(game, player, ResourceType));
 exports.held = held;
 /** How much of `ResourceType` `player`'s units and city improvements use. */
 const used = (game, player, ResourceType) => [

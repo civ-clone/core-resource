@@ -1,4 +1,10 @@
-import { DepositUsable, Need, ResourceKnown, ResourceNeed } from './Rules';
+import {
+  DepositUsable,
+  Need,
+  ResourceKnown,
+  ResourceLent,
+  ResourceNeed,
+} from './Rules';
 import City from '@civ-clone/core-city/City';
 import Deposit, { deposits } from './Deposit';
 import Game from '@civ-clone/core-game/Game';
@@ -130,9 +136,10 @@ export const isUsable = (
     .every((usable: boolean): boolean => usable);
 
 /**
- * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it.
+ * How much of `ResourceType` the deposits `player` holds and can use have, all told: nothing until they know it. What
+ *  they lend or borrow isn't counted.
  */
-export const held = (
+export const supplied = (
   game: Game,
   player: Player,
   ResourceType: typeof Resource
@@ -148,6 +155,22 @@ export const held = (
         )
         .reduce((total, deposit) => total + deposit.amount(), 0)
     : 0;
+
+/**
+ * How much of `ResourceType` `player` has for their own use: what their deposits supply, less what they lend, and with
+ *  what they borrow (`ResourceLent`). Below 0 where they lend more than they have left.
+ */
+export const held = (
+  game: Game,
+  player: Player,
+  ResourceType: typeof Resource
+): number =>
+  game.rules
+    .process(ResourceLent, player, ResourceType)
+    .reduce(
+      (total, lent) => total + lent,
+      supplied(game, player, ResourceType)
+    );
 
 /** How much of `ResourceType` `player`'s units and city improvements use. */
 export const used = (
