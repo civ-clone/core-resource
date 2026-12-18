@@ -18,3 +18,9 @@ export class ResourceKnown extends Rule<[Player, typeof Resource], boolean> {}
  *  with none, holding it is enough.
  */
 export class DepositUsable extends Rule<[Deposit, Player], boolean> {}
+
+/**
+ * How much of a resource a player has from other players, or, below 0, has lent them. Every rule's answer is added to
+ *  what their own deposits supply. It counts for a player who doesn't know the resource, and shows them no deposits.
+ */
+export class ResourceLent extends Rule<[Player, typeof Resource], number> {}

@@ -12,14 +12,17 @@ needs them, are a rules package's.
   that are that resource, how far apart they are and how much each has.
 - `ResourceNeed`: rules saying what each unit or city improvement of a type uses, for as long as it exists. The answer is
   kept for each type, so it can't depend on anything else.
-- `ResourceKnown`: rules saying whether a player knows a resource. One saying so is enough. Nobody holds any of a resource
-  they don't know.
+- `ResourceKnown`: rules saying whether a player knows a resource. One saying so is enough. Deposits supply nobody
+  who doesn't know their resource.
 - `DepositUsable`: rules saying whether the player who holds a deposit gets what it has: it may need a mine first, say.
   Every one must say so; with no such rule, holding it is enough.
 - `holderOfDeposit(game, deposit)`: the player whose territory its tile is in (core-territory). In a game without
   territory, the player with a city whose area has the tile: the one working it, then the nearest, then the first founded.
-- `held`, `used` and `free`: what a player has of a resource, worked out when asked. `free` is below 0 where they are
-  short.
+- `ResourceLent`: rules saying how much of a resource a player has from other players, or, below 0, has lent them. The
+  answers are added up. What is borrowed counts even for a player who doesn't know the resource.
+- `supplied`: what a player's own deposits give them.
+- `held`, `used` and `free`: what a player has of a resource, worked out when asked. `held` is what their deposits supply
+  with what they borrow, less what they lend. `free` is below 0 where they are short.
 - `canSupply` and `isShort`: whether a player has enough left for one more of a type, and whether they're short of
   anything it uses.
 
